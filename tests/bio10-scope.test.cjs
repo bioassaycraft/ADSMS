@@ -72,3 +72,13 @@ test('无效数量、重复检项及旧版本不能部分写入',()=>{
   assert.throws(()=>c.applyQuantityChanges(r,0,[[items[1].id,'6']],null));
   assert.equal(r.items,'2-SEC ×4 / HCP ×2');
 });
+test('检项搜索支持代码、名称、别名及大小写',()=>{
+  const c=vm.createContext({});
+  vm.runInContext(section('function filterQuantityOptions(', 'function setupQuantityCombo('),c);
+  const catalog=[['2','SEC','纯度、SEC-HPLC'],['8','RP','RP-HPLC'],['21','吐温80','PS80']];
+  for(const [query,code] of [['2','2'],['sec','2'],['纯度','2'],['ps80','21'],['ＲＰ','8']]) {
+    assert.equal(c.filterQuantityOptions(catalog,query)[0][0],code);
+  }
+  assert.equal(c.filterQuantityOptions(catalog,'不存在').length,0);
+  assert.equal(c.filterQuantityOptions(catalog,'').length,3);
+});
