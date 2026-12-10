@@ -45,3 +45,30 @@ test('卡片行与日期一致', () => {
   c.cardDate='2026-12-10'; assert.deepEqual(Array.from(c.cardRows(def),r=>r[0]),['B']);
   c.cardDate='2026-12-11'; assert.equal(c.cardRows(def).length,0);
 });
+
+function quantitySetup() {
+  const c=vm.createContext({classifyItem: name=>/HCP/.test(name)?'生化':'理化'});
+  vm.runInContext(section('function quantityItems(', 'function editQuantities('),c);
+  return c;
+}
+test('修改受控号需求仅更新该对象并留存前后值',()=>{
+  const c=quantitySetup();
+  const a={items:'2-SEC ×3 / HCP ×2',plan:5,actual:4,received:2};
+  const b={items:'2-SEC ×1',plan:1,actual:1,received:0};
+  const items=c.quantityItems(a);
+  c.applyQuantityChanges(a,0,[[items[0].id,'5']],{name:'8-RP',group:'理化',quantity:'2'});
+  assert.equal(a.items,'2-SEC ×5 / HCP ×2 / 8-RP ×2');
+  assert.deepEqual([a.plan,a.actual,a.received],[5,4,2]);
+  assert.equal(a.quantityHistory[0].before,'2-SEC ×3 / HCP ×2');
+  assert.equal(b.items,'2-SEC ×1');
+});
+test('无效数量、重复检项及旧版本不能部分写入',()=>{
+  const c=quantitySetup(),r={items:'2-SEC ×3 / HCP ×2'};
+  const items=c.quantityItems(r);
+  assert.throws(()=>c.applyQuantityChanges(r,0,[[items[0].id,'4'],[items[1].id,'-1']],null));
+  assert.equal(r.items,'2-SEC ×3 / HCP ×2');
+  assert.throws(()=>c.applyQuantityChanges(r,0,[],{name:'2-SEC',group:'理化',quantity:'1'}));
+  c.applyQuantityChanges(r,0,[[items[0].id,'4']],null);
+  assert.throws(()=>c.applyQuantityChanges(r,0,[[items[1].id,'6']],null));
+  assert.equal(r.items,'2-SEC ×4 / HCP ×2');
+});
